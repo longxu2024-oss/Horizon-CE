@@ -108,17 +108,23 @@ fn official_server() -> String {
         .unwrap_or_else(|| crate::server_list::OFFICIAL_ADDRESS.to_owned())
 }
 
-/// A server's players by its server-list status ping, as the game's Multiplayer list sends it
-/// (through the address's SRV record), with a 3-second timeout. None when it doesn't answer.
-pub fn server_players(address: &str) -> Option<horizon_telemetry::server_status::Players> {
+/// A server's status by its server-list status ping, as the game's Multiplayer list sends it
+/// (through the address's SRV record), with a 3-second timeout: its players and the version it
+/// names. None when it doesn't answer.
+pub fn server_status(address: &str) -> Option<horizon_telemetry::server_status::Status> {
     let (host, port) = horizon_telemetry::server_status::split_address(address)?;
     let (host, port) = horizon_platform::protocol::server_redirect(&host, port);
-    horizon_telemetry::server_status::players_at(
+    horizon_telemetry::server_status::status_at(
         address,
         (&host, port),
         std::time::Duration::from_secs(3),
     )
     .ok()
+}
+
+/// A server's players by its status ping ([`server_status`]). None when it doesn't answer.
+pub fn server_players(address: &str) -> Option<horizon_telemetry::server_status::Players> {
+    server_status(address).map(|status| status.players)
 }
 
 /// How many play on the official server now ([`server_players`]). None when it doesn't answer

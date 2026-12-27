@@ -31,10 +31,17 @@ pub(super) struct Multiplayer {
 }
 
 /// A saved server as its status ping found it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) enum Reach {
     Asking,
-    Online { players: u64, max: u64 },
+    Online {
+        players: u64,
+        max: u64,
+        /// The protocol the server speaks, when its answer names one.
+        protocol: Option<i32>,
+        /// The Minecraft version the server names; empty when it names none.
+        version: String,
+    },
     Offline,
 }
 
@@ -69,14 +76,16 @@ impl Launcher {
             let address = ip.clone();
             let task = cx
                 .background_executor()
-                .spawn(async move { horizon_launcher::telemetry::server_players(&address) });
+                .spawn(async move { horizon_launcher::telemetry::server_status(&address) });
             cx.spawn(async move |this, cx| {
                 let answer = task.await;
                 let _ = this.update(cx, |this, cx| {
                     let reach = match answer {
-                        Some(p) => Reach::Online {
-                            players: p.online,
-                            max: p.max,
+                        Some(status) => Reach::Online {
+                            players: status.players.online,
+                            max: status.players.max,
+                            protocol: status.protocol,
+                            version: status.version,
                         },
                         None => Reach::Offline,
                     };

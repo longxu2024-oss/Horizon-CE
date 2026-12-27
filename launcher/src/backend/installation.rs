@@ -198,6 +198,10 @@ pub(crate) fn install_as(
     }
     crate::run_leases::publish(&target).map_err(crate::native_mods::cache_error)?;
     fs::write(target.join(COMPLETE), "").map_err(|e| e.to_string())?;
+    // The mods the launcher ships go into the fresh folder: nothing downloads them.
+    if let Err(e) = crate::bundled_mods::install(&target) {
+        eprintln!("{e}");
+    }
     drop(replacing);
     drop(staging);
     reuse_prepared_for(tag);

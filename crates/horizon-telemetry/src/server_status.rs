@@ -39,6 +39,17 @@ pub struct Players {
     pub max: u64,
 }
 
+/// A status answer: its players and the version the server names (`version.name` and
+/// `version.protocol`, what the Multiplayer list compares with its own protocol).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Status {
+    pub players: Players,
+    /// The Minecraft version the server says it runs; empty when it names none.
+    pub version: String,
+    /// The protocol number the server speaks, when it names one.
+    pub protocol: Option<i32>,
+}
+
 /// `host`, `host:port` or `[v6]:port` as host and port. SRV records are not looked up.
 pub fn split_address(address: &str) -> Option<(String, u16)> {
     let address = address.trim();
@@ -61,19 +72,19 @@ pub fn split_address(address: &str) -> Option<(String, u16)> {
 }
 
 /// Asks `address` for its status within `timeout` (to connect, and again for each read and
-/// write), and returns its player count.
-pub fn players(address: &str, timeout: Duration) -> Result<Players, String> {
+/// write), and returns its players and the version it names.
+pub fn status(address: &str, timeout: Duration) -> Result<Status, String> {
     let (host, port) = split_address(address).ok_or("not a server address")?;
-    players_at(address, (&host, port), timeout)
+    status_at(address, (&host, port), timeout)
 }
 
-/// [`players`], connecting to `target` instead: where the address's SRV record leads. The
+/// [`status`], connecting to `target` instead: where the address's SRV record leads. The
 /// handshake still names the address, as vanilla's status ping does.
-pub fn players_at(
+pub fn status_at(
     address: &str,
     target: (&str, u16),
     timeout: Duration,
-) -> Result<Players, String> {
+) -> Result<Status, String> {
     let (host, port) = split_address(address).ok_or("not a server address")?;
     let addr = target
         .to_socket_addrs()
@@ -89,7 +100,24 @@ pub fn players_at(
         .write_all(&request(&host, port))
         .map_err(|e| e.to_string())?;
     let json = read_answer(&mut stream)?;
-    parse_players(&json)
+    parse_status(&json)
+}
+
+/// Asks `address` for its status within `timeout` (to connect, and again for each read and
+/// write), and returns its player count.
+pub fn players(address: &str, timeout: Duration) -> Result<Players, String> {
+    let (host, port) = split_address(address).ok_or("not a server address")?;
+    players_at(address, (&host, port), timeout)
+}
+
+/// [`players`], connecting to `target` instead: where the address's SRV record leads. The
+/// handshake still names the address, as vanilla's status ping does.
+pub fn players_at(
+    address: &str,
+    target: (&str, u16),
+    timeout: Duration,
+) -> Result<Players, String> {
+    status_at(address, target, timeout).map(|status| status.players)
 }
 
 /// The handshake (next state: status) and the status request, each framed with its length.
@@ -161,6 +189,24 @@ pub fn parse_players(json: &str) -> Result<Players, String> {
     Ok(Players {
         online: field("online").ok_or("no players.online")?,
         max: field("max").unwrap_or(0),
+    })
+}
+
+/// The players, the version's name and its protocol from a status answer.
+pub fn parse_status(json: &str) -> Result<Status, String> {
+    let value: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    let version = value.get("version");
+    Ok(Status {
+        players: parse_players(json)?,
+        version: version
+            .and_then(|v| v.get("name"))
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
+        protocol: version
+            .and_then(|v| v.get("protocol"))
+            .and_then(serde_json::Value::as_i64)
+            .and_then(|n| i32::try_from(n).ok()),
     })
 }
 
@@ -254,6 +300,33 @@ mod tests {
         assert_eq!(
             parse_players(r#"{"players":{"online":3}}"#).unwrap(),
             Players { online: 3, max: 0 }
+        );
+    }
+
+    #[test]
+    fn a_status_answer_names_its_version_and_protocol() {
+        let json = r#"{"version":{"name":"1.20.1","protocol":763},"players":{"max":20,"online":3}}"#;
+        assert_eq!(
+            parse_status(json).unwrap(),
+            Status {
+                players: Players {
+                    online: 3,
+                    max: 20
+                },
+                version: "1.20.1".into(),
+                protocol: Some(763),
+            }
+        );
+        // A server that names neither: its players alone.
+        assert_eq!(
+            parse_status(r#"{"players":{"online":1}}"#).unwrap(),
+            Status {
+                players: Players {
+                    online: 1,
+                    max: 0
+                },
+                ..Status::default()
+            }
         );
     }
 

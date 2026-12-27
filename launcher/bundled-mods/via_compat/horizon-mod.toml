@@ -1,0 +1,14 @@
+# A mod the launcher ships inside itself (launcher/src/bundled_mods.rs): every version installed
+# after this one gets this folder in its `horizon-mods/`, so nothing is downloaded for it.
+#
+# This is the skeleton of the protocol compatibility layer (ViaVersion's job): it joins servers
+# running another Minecraft protocol by translating their packets. It declares nothing yet.
+id = "via_compat"
+name = "ViaCompat"
+version = "0.1.0"
+description = "Joins servers that run another Minecraft version. Installed by the launcher; it does nothing yet."
+authors = ["Horizon CE"]
+license = "LGPL-3.0-or-later"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

@@ -373,26 +373,43 @@ impl Launcher {
             .multiplayer
             .reach
             .get(&server.ip)
-            .copied()
+            .cloned()
             .unwrap_or(multiplayer_page::Reach::Asking);
-        let (tone, line) = match reach {
-            multiplayer_page::Reach::Online { players, max } => (
-                ui::Tone::Live,
-                format!(
-                    "{} · {}",
-                    server.ip,
-                    trf(
-                        "{online} of {max}",
-                        &[("online", &players.to_string()), ("max", &max.to_string())]
-                    )
-                ),
-            ),
+        let (tone, line) = match &reach {
+            multiplayer_page::Reach::Online {
+                players,
+                max,
+                protocol,
+                version,
+            } => {
+                let players_line = trf(
+                    "{online} of {max}",
+                    &[("online", &players.to_string()), ("max", &max.to_string())],
+                );
+                let mut line = format!("{} · {players_line}", server.ip);
+                // A server of another protocol than this game's may refuse the handshake: the
+                // row names the version it runs, so the player knows before joining.
+                if !version.is_empty()
+                    && *protocol != Some(horizon_platform::protocol::PROTOCOL_VERSION)
+                {
+                    line.push_str(" · ");
+                    line.push_str(&trf("runs {version}", &[("version", version)]));
+                }
+                (ui::Tone::Live, line)
+            }
             multiplayer_page::Reach::Offline => {
                 (ui::Tone::Off, format!("{} · {}", server.ip, tr("Offline")))
             }
             multiplayer_page::Reach::Asking => (ui::Tone::Off, server.ip.clone()),
         };
         let offline = reach == multiplayer_page::Reach::Offline;
+        // A server of another protocol may refuse this game's handshake: Join says so.
+        let other_version = match &reach {
+            multiplayer_page::Reach::Online { protocol, .. } => {
+                *protocol != Some(horizon_platform::protocol::PROTOCOL_VERSION)
+            }
+            _ => false,
+        };
         let join = ui::quiet(
             SharedString::from(format!("{key}-join")),
             tr("Join"),
@@ -409,10 +426,16 @@ impl Launcher {
                     cx.notify();
                 }))
         } else if self.can_join_selected() && !offline {
-            join.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+            let join = join.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                 this.quick_play("--server", ip.clone());
                 cx.notify();
-            }))
+            }));
+            match other_version {
+                true => join.tooltip(ui::tip(tr(
+                    "This server runs another Minecraft version: joining may fail",
+                ))),
+                false => join,
+            }
         } else {
             join.opacity(0.4)
                 .cursor_default()
