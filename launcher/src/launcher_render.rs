@@ -361,6 +361,9 @@ impl Render for Launcher {
             root = root.child(self.owner_screen(cx));
         }
         root = root.children(self.build_import_consent(window, cx));
+        if self.sponsor_open {
+            root = root.child(self.sponsor_screen(cx));
+        }
         root = root.children(self.toast_float());
         div()
             .flex()

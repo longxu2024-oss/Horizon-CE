@@ -639,6 +639,7 @@ impl Launcher {
         changed |= self.github_tick();
         changed |= self.native_log_read(cx);
         changed |= self.toast_tick();
+        changed |= self.sponsor_tick();
         changed |= home::getting_ready_live() && !motion::still();
         changed |= specimen::wanted() && !motion::still();
         if let Some(sign_in) = &self.sign_in {

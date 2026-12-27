@@ -211,8 +211,10 @@ impl Launcher {
                             .child(label),
                     )
                     .on_click(move |_, _, cx| {
-                        // 赞助没有网址：它的值就是内置的收款码。
-                        if !horizon_launcher::sponsor::handled(&url) {
+                        // 赞助没有网址：它的值就是内置的收款码，弹在启动器里。
+                        if horizon_launcher::sponsor::is_local(&url) {
+                            horizon_launcher::sponsor::request();
+                        } else {
                             cx.open_url(&url);
                         }
                     }),

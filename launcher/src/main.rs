@@ -92,6 +92,7 @@ mod setup_page;
 mod shell;
 mod shortcut_page;
 mod specimen;
+mod sponsor_screen;
 mod sticky;
 mod switch_page;
 mod theme;
@@ -476,6 +477,8 @@ struct Launcher {
     palette: Option<glass_palette::Palette>,
     /// The toast last drawn (`glass_toast`), by its number.
     toast_seen: Option<u64>,
+    /// 赞助收款码的弹窗是否打开（`sponsor_screen`）。
+    sponsor_open: bool,
     root_focus: FocusHandle,
     /// Microsoft accounts (accounts.json), the sign-in under way and what it last showed.
     accounts: Accounts,
