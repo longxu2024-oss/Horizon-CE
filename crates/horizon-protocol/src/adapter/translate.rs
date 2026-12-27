@@ -18,6 +18,7 @@ use crate::{
     packets::{configuration, play},
 };
 
+mod recipes;
 pub(super) mod v1_20_2;
 pub(super) mod v1_20_3;
 mod v1_20_5;
@@ -152,8 +153,26 @@ pub fn clientbound(
     }
     let _trims = (session.version.at_most(ServerVersion::V1_21_4)
         && state == State::Play
-        && matches!(id, cb::RECIPE_BOOK_ADD | cb::PLACE_GHOST_RECIPE))
+        && matches!(
+            id,
+            cb::RECIPE_BOOK_ADD | cb::PLACE_GHOST_RECIPE | cb::UPDATE_RECIPES
+        ))
     .then(|| ids::trim_patterns(session.trim_patterns.lock().unwrap().clone()));
+    // 1.21.2 to 1.21.11 lay the recipe packets out as 26.3 does, but number the slot displays, the
+    // items, item lists and components inside them by their own registries.
+    if state == State::Play
+        && session.version.at_most(ServerVersion::V1_21_11)
+        && !session.version.at_most(ServerVersion::V1_21_1)
+        && matches!(
+            id,
+            cb::UPDATE_RECIPES | cb::PLACE_GHOST_RECIPE | cb::RECIPE_BOOK_ADD
+        )
+    {
+        return Ok(Some((
+            id,
+            Some(recipes::clientbound(session, id, payload)?),
+        )));
+    }
     // 1.21.11's configuration ends with the world clocks 26.1 syncs as a registry.
     if session.version.at_most(ServerVersion::V1_21_11)
         && (state, id)

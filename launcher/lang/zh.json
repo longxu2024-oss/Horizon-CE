@@ -2159,5 +2159,6 @@
   "Disabled {count} mod file(s): {mods}": "已禁用 {count} 个模组文件：{mods}",
   "No matching mod file was found in this instance.": "在此实例中没有找到匹配的模组文件。",
   "runs {version}": "运行 {version}",
+  "Older server ({version}): this game translates its protocol when joining": "旧版本服务器（{version}）：进入时游戏会自动翻译协议",
   "This server runs another Minecraft version: joining may fail": "此服务器运行另一个 Minecraft 版本：可能无法进入"
 }

@@ -403,13 +403,21 @@ impl Launcher {
             multiplayer_page::Reach::Asking => (ui::Tone::Off, server.ip.clone()),
         };
         let offline = reach == multiplayer_page::Reach::Offline;
-        // A server of another protocol may refuse this game's handshake: Join says so.
-        let other_version = match &reach {
-            multiplayer_page::Reach::Online { protocol, .. } => {
-                *protocol != Some(horizon_platform::protocol::PROTOCOL_VERSION)
-            }
-            _ => false,
+        // The older release the game translates this server's protocol from, when it knows one
+        // (`horizon_protocol::adapter`, 1.20.2 and up): joining then works, and Join says so.
+        let translated = match &reach {
+            multiplayer_page::Reach::Online { protocol, .. } => (*protocol)
+                .and_then(horizon_platform::protocol::adapter::ServerVersion::from_protocol)
+                .filter(|v| *v != horizon_platform::protocol::adapter::ServerVersion::Current),
+            _ => None,
         };
+        // Any other protocol than this game's, which the game can't translate: Join warns.
+        let other_version = translated.is_none()
+            && matches!(
+                &reach,
+                multiplayer_page::Reach::Online { protocol, .. }
+                    if *protocol != Some(horizon_platform::protocol::PROTOCOL_VERSION)
+            );
         let join = ui::quiet(
             SharedString::from(format!("{key}-join")),
             tr("Join"),
@@ -430,11 +438,15 @@ impl Launcher {
                 this.quick_play("--server", ip.clone());
                 cx.notify();
             }));
-            match other_version {
-                true => join.tooltip(ui::tip(tr(
+            match (&translated, other_version) {
+                (Some(version), _) => join.tooltip(ui::tip(trf(
+                    "Older server ({version}): this game translates its protocol when joining",
+                    &[("version", version.name())],
+                ))),
+                (None, true) => join.tooltip(ui::tip(tr(
                     "This server runs another Minecraft version: joining may fail",
                 ))),
-                false => join,
+                (None, false) => join,
             }
         } else {
             join.opacity(0.4)
